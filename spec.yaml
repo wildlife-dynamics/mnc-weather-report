@@ -1,19 +1,64 @@
 id: mnc_weather_report
+
+metadata:
+  name: MNC Weather Report
+  description: >-
+    Daily weather for Mara North Conservancy from its TAHMO weather stations in EarthRanger:
+    precipitation, air temperature, wind speed, wind gusts, soil temperature, relative humidity
+    and atmospheric pressure, one chart each with a line per station, and a daily summary table
+    per station as a CSV.
+  maintainers:
+    - name: Tevin Temu
+      email: tevin@wildlifedynamics.com
+      role: owner
+  outputs:
+    - name: Station summary
+      type: table
+      description: >-
+        One row per weather station for the whole period: total rain (mm), rain days (at least
+        1 mm), mean air temperature (°C), strongest gust (m/s) and mean relative humidity (%).
+      indicators:
+        - name: Weather
+    - name: Weather charts
+      type: chart
+      description: >-
+        Seven line charts of the daily values, one line per weather station: precipitation
+        (daily total, mm), air temperature (daily mean, °C), wind speed (daily mean, m/s), wind
+        gusts (daily maximum, m/s), soil temperature (daily mean, °C), relative humidity (daily
+        mean, %) and atmospheric pressure (daily mean, mmHg). Days are counted in the time zone
+        chosen on the form. Each chart is also saved as HTML and PNG.
+      indicators:
+        - name: Weather
+    - name: Weather summary CSV
+      type: file
+      description: >-
+        One row per weather station and day with the seven daily values, saved as
+        weather_summary_table.csv and attached to the dashboard with the seven chart images.
+      indicators:
+        - name: Weather
+  license: BSD-3-Clause
+  repository: https://github.com/wildlife-dynamics/mnc-weather-report
+  documentation: https://wildlife-dynamics.github.io/mnc-weather-report/
+  readme: README.md
+  keywords: [weather, tahmo, precipitation, temperature, wind, humidity, pressure, mara-north, earthranger]
+  thumbnail: resources/thumbnail.png
+  preview_images:
+    - resources/preview-overview.png
+    - resources/preview-precipitation.png
+
 requirements:
   - name: ecoscope-platform
-    version: ">=2.15.0, <2.16.0"
+    version: ==2.52.0
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   - name: ecoscope-workflows-ext-custom
-    version: "0.1.0rc14.*"
+    version: "0.4.0.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
-  
-  - name: ecoscope-workflows-ext-mnc
-    version: "1.0.6.*"
-    channel: https://repo.prefix.dev/ecoscope-workflows-custom/
- 
+
+  # ext-custom needs pydeck 0.9.2, which only conda-forge has; listing it here is what lets the
+  # solver take it from conda-forge.
   - name: pydeck
-    version: 0.9.2
+    version: ==0.9.2
     channel: conda-forge
 
 workflow:
@@ -24,19 +69,21 @@ workflow:
   - name: Time Range
     id: time_range
     task: set_time_range
-      
+    partial:
+      time_format: "%d %b %Y %H:%M:%S"
+
   - name: Set groupers
     id: groupers
     task: set_groupers
-    partial: 
+    partial:
       groupers: []
 
   - name: Connect to EarthRanger
     id: er_client_name
     task: set_er_connection
 
-  # 1. --- Weather report --- 
-  - name: Retrieve weather observations from GMMF 
+  # 1. --- Weather report ---
+  - name: Retrieve weather observations from GMMF
     id: subject_observations
     task: get_subjectgroup_observations
     skipif:
@@ -51,7 +98,8 @@ workflow:
       include_details: true
       include_subjectsource_details: true
       subject_group_name: "ER2ER - From GMMF"
-  
+      include_subject_additional: false
+
   # Extract precipitation data
   - name: Extract precipitation data
     id: extract_precipitation
@@ -67,7 +115,8 @@ workflow:
         - precipitation
       output_type: float
       output_column_name: precipitation
-  
+      fan_out: true
+
   # Extract temperature data
   - name: Extract temperature data
     id: extract_temperature
@@ -83,8 +132,9 @@ workflow:
         - surface_air_temperature
       output_type: float
       output_column_name: temperature
-  
-  # Extract wind speed data 
+      fan_out: true
+
+  # Extract wind speed data
   - name: Extract wind speed data
     id: extract_wind_speed
     task: extract_value_from_json_column
@@ -99,8 +149,9 @@ workflow:
         - wind_speed
       output_type: float
       output_column_name: wind_speed
+      fan_out: true
 
-  # Extract wind gusts data 
+  # Extract wind gusts data
   - name: Extract wind gusts data
     id: extract_wind_gusts
     task: extract_value_from_json_column
@@ -115,8 +166,9 @@ workflow:
         - wind_gusts
       output_type: float
       output_column_name: wind_gusts
+      fan_out: true
 
-    # Extract soil temperature data 
+    # Extract soil temperature data
   - name: Extract soil temperature data
     id: extract_soil_temperature
     task: extract_value_from_json_column
@@ -131,8 +183,9 @@ workflow:
         - soil_temperature
       output_type: float
       output_column_name: soil_temperature
+      fan_out: true
 
-    # Extract relative humidity data 
+    # Extract relative humidity data
   - name: Extract relative humidity data
     id: extract_relative_humidity
     task: extract_value_from_json_column
@@ -147,6 +200,7 @@ workflow:
         - relative_humidity
       output_type: float
       output_column_name: relative_humidity
+      fan_out: true
 
     # Extract atmospheric pressure data
   - name: Extract atmospheric pressure data
@@ -163,6 +217,7 @@ workflow:
         - atmospheric_pressure
       output_type: float
       output_column_name: atmospheric_pressure
+      fan_out: true
 
   # TAHMO reports pressure in kPa; convert to mmHg for display (101.325 kPa = 760 mmHg)
   - name: Add kPa to mmHg conversion factor
@@ -176,10 +231,11 @@ workflow:
       df: ${{ workflow.extract_pressure.return }}
       column_name: kpa_to_mmhg
       value: 7.50062
+      noop_if_column_exists: false
 
   - name: Convert atmospheric pressure to mmHg
     id: convert_pressure_mmhg
-    task: ecoscope_workflows_ext_mnc.tasks.aggregation.apply_arithmetic_operation_over_rows
+    task: apply_arithmetic_operation_over_rows
     skipif:
       conditions:
         - any_is_empty_df
@@ -191,21 +247,73 @@ workflow:
         - kpa_to_mmhg
       operation: multiply
       output_column: atmospheric_pressure
-      
-  # Extract date
-  - name: Extract date
-    id: extract_date
-    task: extract_column_as_type
+
+  # TAHMO reports relative humidity as a fraction (0 to 1); show it as a percentage.
+  - name: Add fraction to percent factor
+    id: add_humidity_factor
+    task: assign_value
     skipif:
       conditions:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
       df: ${{ workflow.convert_pressure_mmhg.return }}
-      column_name: fixtime
-      output_type: date
-      output_column_name: date
-  
+      column_name: fraction_to_percent
+      value: 100
+      noop_if_column_exists: false
+
+  - name: Convert relative humidity to percent
+    id: convert_humidity_percent
+    task: apply_arithmetic_operation_over_rows
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+    partial:
+      df: ${{ workflow.add_humidity_factor.return }}
+      columns:
+        - relative_humidity
+        - fraction_to_percent
+      operation: multiply
+      output_column: relative_humidity
+
+  # Days are counted in the time zone chosen on the form, not in UTC: the fix times are converted
+  # to it before the date is taken from them.
+  - name: Local time zone
+    id: local_timezone
+    task: get_timezone_from_time_range
+    partial:
+      time_range: ${{ workflow.time_range.return }}
+
+  - name: Convert fix times to the local time zone
+    id: local_fixtime
+    task: convert_values_to_timezone
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+    partial:
+      df: ${{ workflow.convert_humidity_percent.return }}
+      timezone: ${{ workflow.local_timezone.return }}
+      columns:
+        - fixtime
+
+  # Adds fixtime_date, the local calendar day of each reading.
+  - name: Extract local date
+    id: extract_date
+    task: decompose_datetime
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+    partial:
+      df: ${{ workflow.local_fixtime.return }}
+      datetime_column: fixtime
+      components:
+        - date
+      remove_source: false
+      column_prefix: null
+
   # Rename column
   - name: Rename value grouper columns
     id: rename_grouper_columns
@@ -216,11 +324,13 @@ workflow:
         - any_dependency_skipped
     partial:
       raise_if_not_found: true
+      duplicate_strategy: suffix
       df: ${{ workflow.extract_date.return }}
       drop_columns: []
       retain_columns: []
       rename_columns:
         extra__subject__name: "weather_station"
+        fixtime_date: "date"
 
   - name: Add temporal index
     id: df_with_temporal_index
@@ -234,9 +344,9 @@ workflow:
       time_col: fixtime
       cast_to_datetime: true
       groupers: ${{ workflow.groupers.return }}
-      format: mixed 
+      format: mixed
 
-  - name: Calculate weather summary table 
+  - name: Calculate weather summary table
     id: daily_weather
     task: summarize_df
     skipif:
@@ -260,78 +370,238 @@ workflow:
         - display_name: wind_speed
           aggregator: mean
           column: wind_speed
-        
+
         - display_name: wind_gusts
           aggregator: max
           column: wind_gusts
-        
+
         - display_name: soil_temperature
-          aggregator: mean 
+          aggregator: mean
           column: soil_temperature
 
         - display_name: relative_humidity
-          aggregator: mean 
+          aggregator: mean
           column: relative_humidity
 
         - display_name: atmospheric_pressure
-          aggregator: mean 
+          aggregator: mean
           column: atmospheric_pressure
 
       reset_index: true
 
-  - name: Perist weather summary table 
-    id: persist_weather_summary 
+  - name: Persist weather summary table
+    id: persist_weather_summary
     task: persist_df
     skipif:
       conditions:
         - any_is_empty_df
         - any_dependency_skipped
-    partial:  
+    partial:
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       filetype: csv
       df: ${{ workflow.daily_weather.return }}
       filename: weather_summary_table
+      columns: null
+      sanitize: false
 
-  # Draw weather charts and persist
-  # Draw precipitation chart and persist
-  - name: Draw precipitation chart
-    id: precipitation_chart
-    task: draw_line_chart
+  # --- Station summary table ---
+  # One row per station for the whole period. Built on a copy of the daily table (retain_columns),
+  # so the extra columns below never reach the CSV.
+  - name: Copy daily table for the station summary
+    id: summary_input
+    task: map_columns
     skipif:
       conditions:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      smoothing: null
-      dataframe: ${{ workflow.daily_weather.return }}
-      x_column: date
-      y_column: precipitation
-      category_column: weather_station
-      line_kwargs:
-        shape: "linear"
-      layout_kwargs:
-        title: null
-        title_x: 0.01
-        title_y:  0.95
-        showlegend: true
-        fontsize: 10
-        fontcolor: "#222222"
-        plot_bgcolor: "#f5f5f5"
-        xaxis:
-          title: "Date"
-          showgrid: true
-          gridcolor: "#e0e0e0"
-          gridwidth: 1
-          tickformat: "%Y-%m-%d"
-          tickangle: -45
-          rangemode: auto
-        yaxis:
-          title: "Precipitation (mm)"
-          tickformat: ".1f"
-        legend_title: "Weather Station"
-        hovermode: "x unified"
+      df: ${{ workflow.daily_weather.return }}
+      drop_columns: []
+      retain_columns:
+        - weather_station
+        - date
+        - precipitation
+        - temperature
+        - wind_gusts
+        - relative_humidity
+      rename_columns: {}
+      raise_if_not_found: true
+      duplicate_strategy: suffix
 
-  - name: Persist precipitation chart as text
+  # A rain day has at least 1 mm: min(floor(rain), 1) is 1 on such days and 0 otherwise.
+  - name: Add a column of ones
+    id: add_one
+    task: assign_value
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+    partial:
+      df: ${{ workflow.summary_input.return }}
+      column_name: one
+      value: 1
+      noop_if_column_exists: false
+
+  - name: Whole millimetres of rain
+    id: rain_whole_mm
+    task: apply_arithmetic_operation_over_rows
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+    partial:
+      df: ${{ workflow.add_one.return }}
+      columns:
+        - precipitation
+        - one
+      operation: floor_divide
+      output_column: rain_day
+
+  - name: Mark rain days
+    id: mark_rain_days
+    task: apply_arithmetic_operation_over_rows
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+    partial:
+      df: ${{ workflow.rain_whole_mm.return }}
+      columns:
+        - rain_day
+        - one
+      operation: min
+      output_column: rain_day
+
+  - name: Summarise each station
+    id: station_summary
+    task: summarize_df
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+    partial:
+      df: ${{ workflow.mark_rain_days.return }}
+      groupby_cols:
+        - weather_station
+      summary_params:
+        - display_name: Total rain (mm)
+          aggregator: sum
+          column: precipitation
+          decimal_places: 1
+        - display_name: Rain days
+          aggregator: sum
+          column: rain_day
+          decimal_places: 0
+        - display_name: Mean air temperature (°C)
+          aggregator: mean
+          column: temperature
+          decimal_places: 1
+        - display_name: Strongest gust (m/s)
+          aggregator: max
+          column: wind_gusts
+          decimal_places: 1
+        - display_name: Mean humidity (%)
+          aggregator: mean
+          column: relative_humidity
+          decimal_places: 0
+      reset_index: true
+
+  - name: Name the station column
+    id: station_summary_named
+    task: map_columns
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+    partial:
+      df: ${{ workflow.station_summary.return }}
+      drop_columns: []
+      retain_columns: []
+      rename_columns:
+        weather_station: Weather station
+      raise_if_not_found: true
+      duplicate_strategy: suffix
+
+  - name: Draw station summary table
+    id: station_summary_table
+    task: draw_table
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+    partial:
+      dataframe: ${{ workflow.station_summary_named.return }}
+      columns: null
+      table_config:
+        enable_sorting: true
+        enable_filtering: true
+        enable_download: true
+        hide_header: false
+
+  - name: Persist station summary table
+    id: persist_station_summary
+    task: persist_text
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      text: ${{ workflow.station_summary_table.return }}
+      filename: station_summary_table.html
+
+  - name: Create station summary widget
+    id: station_summary_widget
+    task: create_table_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: "Station Summary"
+      data: ${{ workflow.persist_station_summary.return }}
+
+  # --- Charts ---
+  # One per variable, from the daily table, a line (or a panel of bars) per weather station. The
+  # widget title says which daily statistic is shown; the y axis says the quantity and its unit.
+
+  # Rain is a daily total: each point is the day's rain at one station.
+  - name: Draw precipitation chart
+    id: precipitation_chart
+    task: draw_time_series_line_chart
+    skipif:
+      conditions:
+        - any_is_empty_df
+        - any_dependency_skipped
+    partial:
+      dataframe: ${{ workflow.daily_weather.return }}
+      x_axis: date
+      y_axis: precipitation
+      agg_function: sum
+      time_frequency: Day
+      tick_frequency: Week
+      group_column: weather_station
+      group_order: null
+      fill: false
+      ascending: true
+      color_column: null
+      plot_style: null
+      line_style:
+        shape: linear
+        width: 1.5
+      layout_style:
+        font_size: 12
+        font_color: "#1f2933"
+        plot_bgcolor: "#f4f6f3"
+        showlegend: true
+        hovermode: x unified
+        legend_title: Weather station
+        xaxis:
+          title: Date
+        yaxis:
+          title: Rain (mm)
+      output_type: html
+
+  - name: Persist Precipitation, daily total chart
     id: persist_precipitation
     task: persist_text
     skipif:
@@ -339,56 +609,58 @@ workflow:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      root_path:  ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       text: ${{ workflow.precipitation_chart.return }}
       filename: precipitation_readings_over_time.html
 
-  - name: Create precipitation plot widget
+  - name: Create Precipitation, daily total widget
     id: precipitation_widget
     task: create_plot_widget_single_view
     skipif:
       conditions:
         - never
     partial:
-      title: "Precipitation"
+      title: "Precipitation, daily total"
       data: ${{ workflow.persist_precipitation.return }}
 
-  # Draw temperature chart ,persist
-  - name: Draw temperature chart
+  # The daily table has one row per station and day, so the mean per day is that day's value.
+  - name: Draw air temperature chart
     id: temperature_chart
-    task: draw_line_chart
+    task: draw_time_series_line_chart
     skipif:
       conditions:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      smoothing: null
       dataframe: ${{ workflow.daily_weather.return }}
-      x_column: date
-      y_column: temperature
-      category_column: weather_station
-      line_kwargs:
-        shape: "linear"
-      layout_kwargs:
-        title: null
-        title_x: 0.01
-        title_y:  0.95
+      x_axis: date
+      y_axis: temperature
+      agg_function: mean
+      time_frequency: Day
+      tick_frequency: Week
+      group_column: weather_station
+      group_order: null
+      fill: false
+      ascending: true
+      color_column: null
+      plot_style: null
+      line_style:
+        shape: linear
+        width: 1.5
+      layout_style:
+        font_size: 12
+        font_color: "#1f2933"
+        plot_bgcolor: "#f4f6f3"
         showlegend: true
-        fontsize: 10
-        fontcolor: "#222222"
-        plot_bgcolor: "#f5f5f5"
+        hovermode: x unified
+        legend_title: Weather station
         xaxis:
-          title: "Date"
-          tickformat: "%Y-%m-%d"
-          tickangle: -45
-          rangemode: auto
+          title: Date
         yaxis:
-          title: "Average Temperature (°C)"
-          tickformat: ".1f"
-        legend_title: "Weather Station"
-        hovermode: "x unified"
+          title: Air temperature (°C)
+      output_type: html
 
-  - name: Persist temperature chart as text
+  - name: Persist Air Temperature, daily mean chart
     id: persist_temperature
     task: persist_text
     skipif:
@@ -396,56 +668,58 @@ workflow:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      root_path:  ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       text: ${{ workflow.temperature_chart.return }}
       filename: temperature_readings_over_time.html
 
-  - name: Create temperature plot widget
+  - name: Create Air Temperature, daily mean widget
     id: temperature_widget
     task: create_plot_widget_single_view
     skipif:
       conditions:
         - never
     partial:
-      title: "Temperature"
+      title: "Air Temperature, daily mean"
       data: ${{ workflow.persist_temperature.return }}
 
-  # Draw wind speed  chart, persist and add widgets
-  - name: Draw wind speed chart 
+  # The daily table has one row per station and day, so the mean per day is that day's value.
+  - name: Draw wind speed chart
     id: wind_speed_chart
-    task: draw_line_chart
+    task: draw_time_series_line_chart
     skipif:
       conditions:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      smoothing: null
       dataframe: ${{ workflow.daily_weather.return }}
-      x_column: date
-      y_column: wind_speed
-      category_column: weather_station
-      line_kwargs:
-        shape: "linear"
-      layout_kwargs:
-        title: null
-        title_x: 0.01
-        title_y:  0.95
+      x_axis: date
+      y_axis: wind_speed
+      agg_function: mean
+      time_frequency: Day
+      tick_frequency: Week
+      group_column: weather_station
+      group_order: null
+      fill: false
+      ascending: true
+      color_column: null
+      plot_style: null
+      line_style:
+        shape: linear
+        width: 1.5
+      layout_style:
+        font_size: 12
+        font_color: "#1f2933"
+        plot_bgcolor: "#f4f6f3"
         showlegend: true
-        fontsize: 10
-        fontcolor: "#222222"
-        plot_bgcolor: "#f5f5f5"
+        hovermode: x unified
+        legend_title: Weather station
         xaxis:
-          title: "Date"
-          tickformat: "%Y-%m-%d"
-          tickangle: -45
-          rangemode: auto
+          title: Date
         yaxis:
-          title: "Average Wind Speed"
-          tickformat: ".1f"
-        legend_title: "Weather Station"
-        hovermode: "x unified"
+          title: Wind speed (m/s)
+      output_type: html
 
-  - name: Persist wind speed chart as text
+  - name: Persist Wind Speed, daily mean chart
     id: persist_wind_speed
     task: persist_text
     skipif:
@@ -453,56 +727,58 @@ workflow:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      root_path:  ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       text: ${{ workflow.wind_speed_chart.return }}
       filename: wind_speed_readings_over_time.html
 
-  - name: Create wind speed plot widget
+  - name: Create Wind Speed, daily mean widget
     id: wind_speed_widget
     task: create_plot_widget_single_view
     skipif:
       conditions:
         - never
     partial:
-      title: "Wind Speed"
+      title: "Wind Speed, daily mean"
       data: ${{ workflow.persist_wind_speed.return }}
 
-  # Draw wind gusts  chart, persist and add widgets
-  - name: Draw wind gusts chart 
+  # The daily table has one row per station and day, so the max per day is that day's value.
+  - name: Draw wind gusts chart
     id: wind_gusts_chart
-    task: draw_line_chart
+    task: draw_time_series_line_chart
     skipif:
       conditions:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      smoothing: null
       dataframe: ${{ workflow.daily_weather.return }}
-      x_column: date
-      y_column: wind_gusts
-      category_column: weather_station
-      line_kwargs:
-        shape: "linear"
-      layout_kwargs:
-        title: null
-        title_x: 0.01
-        title_y:  0.95
+      x_axis: date
+      y_axis: wind_gusts
+      agg_function: max
+      time_frequency: Day
+      tick_frequency: Week
+      group_column: weather_station
+      group_order: null
+      fill: false
+      ascending: true
+      color_column: null
+      plot_style: null
+      line_style:
+        shape: linear
+        width: 1.5
+      layout_style:
+        font_size: 12
+        font_color: "#1f2933"
+        plot_bgcolor: "#f4f6f3"
         showlegend: true
-        fontsize: 10
-        fontcolor: "#222222"
-        plot_bgcolor: "#f5f5f5"
+        hovermode: x unified
+        legend_title: Weather station
         xaxis:
-          title: "Date"
-          tickformat: "%Y-%m-%d"
-          tickangle: -45
-          rangemode: auto
+          title: Date
         yaxis:
-          title: "Max Wind Gusts"
-          tickformat: ".1f"
-        legend_title: "Weather Station"
-        hovermode: "x unified"
+          title: Wind gust (m/s)
+      output_type: html
 
-  - name: Persist wind gusts chart as text
+  - name: Persist Wind Gusts, daily maximum chart
     id: persist_wind_gusts
     task: persist_text
     skipif:
@@ -510,56 +786,58 @@ workflow:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      root_path:  ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       text: ${{ workflow.wind_gusts_chart.return }}
       filename: wind_gusts_readings_over_time.html
 
-  - name: Create wind gusts plot widget
+  - name: Create Wind Gusts, daily maximum widget
     id: wind_gusts_widget
     task: create_plot_widget_single_view
     skipif:
       conditions:
         - never
     partial:
-      title: "Wind Gusts"
+      title: "Wind Gusts, daily maximum"
       data: ${{ workflow.persist_wind_gusts.return }}
 
-  # Draw soil temperature chart, persist and add widgets
-  - name: Draw soil temperature chart 
+  # The daily table has one row per station and day, so the mean per day is that day's value.
+  - name: Draw soil temperature chart
     id: soil_temp_chart
-    task: draw_line_chart
+    task: draw_time_series_line_chart
     skipif:
       conditions:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      smoothing: null
       dataframe: ${{ workflow.daily_weather.return }}
-      x_column: date
-      y_column: soil_temperature
-      category_column: weather_station
-      line_kwargs:
-        shape: "linear"
-      layout_kwargs:
-        title: null
-        title_x: 0.01
-        title_y:  0.95
+      x_axis: date
+      y_axis: soil_temperature
+      agg_function: mean
+      time_frequency: Day
+      tick_frequency: Week
+      group_column: weather_station
+      group_order: null
+      fill: false
+      ascending: true
+      color_column: null
+      plot_style: null
+      line_style:
+        shape: linear
+        width: 1.5
+      layout_style:
+        font_size: 12
+        font_color: "#1f2933"
+        plot_bgcolor: "#f4f6f3"
         showlegend: true
-        fontsize: 10
-        fontcolor: "#222222"
-        plot_bgcolor: "#f5f5f5"
+        hovermode: x unified
+        legend_title: Weather station
         xaxis:
-          title: "Date"
-          tickformat: "%Y-%m-%d"
-          tickangle: -45
-          rangemode: auto
+          title: Date
         yaxis:
-          title: "Average Temperature (°C)"
-          tickformat: ".1f"
-        legend_title: "Weather Station"
-        hovermode: "x unified"
+          title: Soil temperature (°C)
+      output_type: html
 
-  - name: Persist soil temperature chart as text
+  - name: Persist Soil Temperature, daily mean chart
     id: persist_soil_temp
     task: persist_text
     skipif:
@@ -567,56 +845,58 @@ workflow:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      root_path:  ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       text: ${{ workflow.soil_temp_chart.return }}
       filename: soil_temperature_readings_over_time.html
 
-  - name: Create soil temperature plot widget
+  - name: Create Soil Temperature, daily mean widget
     id: soil_temp_widget
     task: create_plot_widget_single_view
     skipif:
       conditions:
         - never
     partial:
-      title: "Soil Temperature"
+      title: "Soil Temperature, daily mean"
       data: ${{ workflow.persist_soil_temp.return }}
 
-  # Draw relative humidity and persist
+  # The daily table has one row per station and day, so the mean per day is that day's value.
   - name: Draw relative humidity chart
     id: rel_humidity_chart
-    task: draw_line_chart
+    task: draw_time_series_line_chart
     skipif:
       conditions:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      smoothing: null
       dataframe: ${{ workflow.daily_weather.return }}
-      x_column: date
-      y_column: relative_humidity
-      category_column: weather_station
-      line_kwargs:
-        shape: "linear"
-      layout_kwargs:
-        title: null
-        title_x: 0.01
-        title_y:  0.95
+      x_axis: date
+      y_axis: relative_humidity
+      agg_function: mean
+      time_frequency: Day
+      tick_frequency: Week
+      group_column: weather_station
+      group_order: null
+      fill: false
+      ascending: true
+      color_column: null
+      plot_style: null
+      line_style:
+        shape: linear
+        width: 1.5
+      layout_style:
+        font_size: 12
+        font_color: "#1f2933"
+        plot_bgcolor: "#f4f6f3"
         showlegend: true
-        fontsize: 10
-        fontcolor: "#222222"
-        plot_bgcolor: "#f5f5f5"
+        hovermode: x unified
+        legend_title: Weather station
         xaxis:
-          title: "Date"
-          tickformat: "%Y-%m-%d"
-          tickangle: -45
-          rangemode: auto
+          title: Date
         yaxis:
-          title: "Average Humidity"
-          tickformat: ".1f"
-        legend_title: "Weather Station"
-        hovermode: "x unified"
+          title: Relative humidity (%)
+      output_type: html
 
-  - name: Persist relative humidity chart as text
+  - name: Persist Relative Humidity, daily mean chart
     id: persist_rel_humidity
     task: persist_text
     skipif:
@@ -624,56 +904,58 @@ workflow:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      root_path:  ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       text: ${{ workflow.rel_humidity_chart.return }}
       filename: relative_humidity_readings_over_time.html
 
-  - name: Create relative humidity plot widget
+  - name: Create Relative Humidity, daily mean widget
     id: rel_humidity_widget
     task: create_plot_widget_single_view
     skipif:
       conditions:
         - never
     partial:
-      title: "Relative Humidity"
+      title: "Relative Humidity, daily mean"
       data: ${{ workflow.persist_rel_humidity.return }}
 
-  # Draw atmospheric pressure and persist
+  # The daily table has one row per station and day, so the mean per day is that day's value.
   - name: Draw atmospheric pressure chart
     id: pressure_chart
-    task: draw_line_chart
+    task: draw_time_series_line_chart
     skipif:
       conditions:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      smoothing: null
       dataframe: ${{ workflow.daily_weather.return }}
-      x_column: date
-      y_column: atmospheric_pressure
-      category_column: weather_station
-      line_kwargs:
-        shape: "linear"
-      layout_kwargs:
-        title: null
-        title_x: 0.01
-        title_y:  0.95
+      x_axis: date
+      y_axis: atmospheric_pressure
+      agg_function: mean
+      time_frequency: Day
+      tick_frequency: Week
+      group_column: weather_station
+      group_order: null
+      fill: false
+      ascending: true
+      color_column: null
+      plot_style: null
+      line_style:
+        shape: linear
+        width: 1.5
+      layout_style:
+        font_size: 12
+        font_color: "#1f2933"
+        plot_bgcolor: "#f4f6f3"
         showlegend: true
-        fontsize: 10
-        fontcolor: "#222222"
-        plot_bgcolor: "#f5f5f5"
+        hovermode: x unified
+        legend_title: Weather station
         xaxis:
-          title: "Date"
-          tickformat: "%Y-%m-%d"
-          tickangle: -45
-          rangemode: auto
+          title: Date
         yaxis:
-          title: "Average Pressure"
-          tickformat: ".1f"
-        legend_title: "Weather Station"
-        hovermode: "x unified"
+          title: Air pressure (mmHg)
+      output_type: html
 
-  - name: Persist atmospheric pressure chart as text
+  - name: Persist Atmospheric Pressure, daily mean chart
     id: persist_pressure
     task: persist_text
     skipif:
@@ -681,53 +963,74 @@ workflow:
         - any_is_empty_df
         - any_dependency_skipped
     partial:
-      root_path:  ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       text: ${{ workflow.pressure_chart.return }}
       filename: atmospheric_pressure_readings_over_time.html
 
-  - name: Create atmospheric pressure plot widget
+  - name: Create Atmospheric Pressure, daily mean widget
     id: pressure_widget
     task: create_plot_widget_single_view
     skipif:
       conditions:
         - never
     partial:
-      title: "Atmospheric Pressure"
+      title: "Atmospheric Pressure, daily mean"
       data: ${{ workflow.persist_pressure.return }}
 
   - name: Convert chart htmls to png
-    id: convert_chart_html_png 
-    task: html_to_png 
+    id: convert_chart_html_png
+    task: html_to_png
     skipif:
       conditions:
         - any_is_empty_df
         - any_dependency_skipped
-    partial: 
+    partial:
       output_dir: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-      html_path: 
+      html_path:
         - ${{ workflow.persist_precipitation.return }} # precipitation
-        - ${{ workflow.persist_temperature.return }} # temperature 
+        - ${{ workflow.persist_temperature.return }} # temperature
         - ${{ workflow.persist_wind_speed.return }} # wind speed
-        - ${{ workflow.persist_wind_gusts.return }} # wind gusts 
-        - ${{ workflow.persist_soil_temp.return }} # soil temperature 
+        - ${{ workflow.persist_wind_gusts.return }} # wind gusts
+        - ${{ workflow.persist_soil_temp.return }} # soil temperature
         - ${{ workflow.persist_rel_humidity.return }} # relative humidity
         - ${{ workflow.persist_pressure.return }} # atmospheric pressure
 
-      config: 
-        width: 1280          
-        height: 720          
+      config:
+        width: 1280
+        height: 720
         full_page: false
-        device_scale_factor: 2.0 
+        device_scale_factor: 2.0
         wait_for_timeout: 1
-        timeout: 0 
+        timeout: 0
         max_concurrent_pages: 10
-        
-  - name: MNC event report dashboard
+
+  # Files offered for download on the dashboard: the seven chart images and the daily summary
+  # table. If the run has no data, the steps that make them are skipped and the lists are empty.
+  - name: Chart image files
+    id: chart_image_files
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.convert_chart_html_png.return }}
+
+  - name: Weather summary file
+    id: weather_summary_file
+    task: create_files_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      files: ${{ workflow.persist_weather_summary.return }}
+
+  - name: Weather report dashboard
     id: mnc_events_dashboard
     task: gather_dashboard
     partial:
       details: ${{ workflow.workflow_details.return}}
       widgets:
+        - ${{ workflow.station_summary_widget.return }}
         - ${{ workflow.precipitation_widget.return }}
         - ${{ workflow.temperature_widget.return }}
         - ${{ workflow.wind_speed_widget.return }}
@@ -737,4 +1040,6 @@ workflow:
         - ${{ workflow.pressure_widget.return }}
       time_range: ${{ workflow.time_range.return}}
       groupers: ${{ workflow.groupers.return }}
-      
+      files:
+        - ${{ workflow.chart_image_files.return }}
+        - ${{ workflow.weather_summary_file.return }}
