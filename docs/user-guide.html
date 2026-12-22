@@ -13,7 +13,6 @@
       <nav>
         <a href="index.html">Overview</a>
         <a href="user-guide.html" class="active">User Guide</a>
-        <a href="technical-guide.html">Technical Guide</a>
         <a href="troubleshooting.html">Troubleshooting</a>
         <a href="https://github.com/wildlife-dynamics/mnc-weather-report">GitHub</a>
       </nav>
@@ -21,95 +20,141 @@
   </header>
 
   <main>
-    <h1>MNC Weather Report &mdash; User Guide</h1>
-    <p class="lede">This guide walks you through loading, configuring, and running the MNC Weather Report workflow, which retrieves weather station observations from EarthRanger and produces daily summary tables and interactive time-series charts for seven meteorological variables.</p>
+    <h1>User Guide</h1>
+    <p class="lede">How to add the MNC Weather Report to Ecoscope, fill in its form, run it, and read what it produces.</p>
 
-    <h2>What it produces</h2>
+    <h2 id="need">What you need</h2>
     <ul>
-      <li><strong>1 daily weather summary CSV</strong> &mdash; precipitation, temperature, wind speed, wind gusts, soil temperature, relative humidity, and atmospheric pressure aggregated per weather station and date</li>
-      <li><strong>7 line charts (HTML + PNG)</strong> &mdash; one per meteorological variable, coloured by weather station, covering the full analysis time range</li>
-      <li><strong>An interactive dashboard</strong> &mdash; one plot widget per chart (7 total)</li>
+      <li>An <strong>EarthRanger data source</strong> for Mara North Conservancy in Ecoscope, with an account that can read observations.</li>
+      <li>The weather stations in the subject group <strong>ER2ER - From GMMF</strong>. The workflow always reads this group; it is not a choice on the form.</li>
     </ul>
 
-    <h2>Requirements</h2>
-    <ul>
-      <li>Access to an <strong>EarthRanger</strong> instance with weather station observations recorded under the subject group <strong>ER2ER - From GMMF</strong> for the analysis period (this subject group name is fixed and not user-configurable)</li>
-    </ul>
-
-    <h2 id="load">1. Load the Workflow</h2>
-    <p>In the workflow runner, go to <strong>Workflow Templates</strong> and click <strong>Add Workflow Template</strong>. Paste this repository's URL into the <strong>Github Link</strong> field, then click <strong>Add Template</strong>:</p>
+    <h2 id="load">1. Add the workflow</h2>
+    <p>In Ecoscope, go to <strong>Workflow Templates</strong>, click <strong>Add Workflow Template</strong>, paste this repository's address into <strong>Github Link</strong> and click <strong>Add Template</strong>:</p>
     <pre><code>https://github.com/wildlife-dynamics/mnc-weather-report.git</code></pre>
-    <p>Once added, it appears in the <strong>Workflow Templates</strong> list as <strong>mnc_weather_report</strong>. Click the card to open the workflow configuration form.</p>
+    <p>The template appears in the list as <strong>MNC Weather Report</strong>. Click its card to open the form.</p>
 
-    <h2 id="configure">2. Configure the Workflow</h2>
-
-    <h3 id="connection">Data Source Connection</h3>
-    <p>Navigate to <strong>Data Sources</strong> and click <strong>Connect</strong>, then select <strong>EarthRanger</strong>. Fill in the connection form:</p>
+    <h3 id="connection">If you have no EarthRanger data source yet</h3>
+    <p>Go to <strong>Data Sources</strong>, click <strong>Connect</strong> and choose <strong>EarthRanger</strong>:</p>
     <table>
-      <thead><tr><th>Field</th><th>Description</th></tr></thead>
+      <thead><tr><th>Field</th><th>What to enter</th></tr></thead>
       <tbody>
-        <tr><td>Data Source Name</td><td>A label to identify this connection (e.g. <code>Mara North Conservancy</code>)</td></tr>
-        <tr><td>EarthRanger URL</td><td>Your instance URL (e.g. <code>your-site.pamdas.org</code>)</td></tr>
+        <tr><td>Data Source Name</td><td>A name you will recognise, e.g. <code>Mara North Conservancy</code></td></tr>
+        <tr><td>EarthRanger URL</td><td>The site's address, e.g. <code>your-site.pamdas.org</code></td></tr>
         <tr><td>EarthRanger Username</td><td>Your EarthRanger username</td></tr>
         <tr><td>EarthRanger Password</td><td>Your EarthRanger password</td></tr>
       </tbody>
     </table>
-    <p>Credentials are not validated at setup time. Any authentication errors will appear when the workflow runs.</p>
-    <p>Click <strong>Connect</strong> to save.</p>
+    <p class="note">The username and password are not checked when you save them. A wrong password shows up as an error when the workflow runs.</p>
+
+    <h2 id="configure">2. Fill in the form</h2>
+    <p>The form has three cards. Fields marked <em>required</em> must be filled in; <em>advanced</em> fields are hidden until you open the card's advanced settings.</p>
 
     <h3 id="workflow-details">Workflow Details</h3>
     <table>
-      <thead><tr><th>Field</th><th>Description</th></tr></thead>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
       <tbody>
-        <tr><td>Workflow Name</td><td>A short name to identify this run</td></tr>
-        <tr><td>Workflow Description</td><td>Optional notes (e.g. reporting month or site)</td></tr>
+        <tr><td>Workflow Name <em>(required)</em></td><td>A name for this run, shown at the top of the dashboard, e.g. <code>Weather, November 2025</code>.</td><td>&mdash;</td></tr>
+        <tr><td>Workflow Description</td><td>Optional notes, shown under the name.</td><td>empty</td></tr>
       </tbody>
     </table>
 
     <h3 id="time-range">Time Range</h3>
     <table>
-      <thead><tr><th>Field</th><th>Description</th></tr></thead>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
       <tbody>
-        <tr><td>Timezone</td><td>Select the local timezone (e.g. <code>Africa/Nairobi UTC+03:00</code>)</td></tr>
-        <tr><td>Since</td><td>Start date and time &mdash; weather observations from this point are fetched</td></tr>
-        <tr><td>Until</td><td>End date and time of the analysis window</td></tr>
+        <tr><td>Since <em>(required)</em></td><td>The start of the period to report on. Observations from this moment on are fetched.</td><td>&mdash;</td></tr>
+        <tr><td>Until <em>(required)</em></td><td>The end of the period.</td><td>&mdash;</td></tr>
+        <tr><td>Timezone</td><td>Choose <code>Africa/Nairobi</code>. Each day on the charts and in the CSV is a calendar day in this time zone, so rain that falls at 22:00 counts on that day, not the next. Left empty, days are counted in UTC (03:00 to 03:00 Nairobi time).</td><td>empty (UTC)</td></tr>
+        <tr><td>Time Format <em>(advanced)</em></td><td>How the time range is written in the dashboard header.</td><td><code>%d %b %Y %H:%M:%S</code></td></tr>
       </tbody>
     </table>
 
-    <h3 id="connect-er">Connect to ER</h3>
-    <p>Select the EarthRanger data source configured above from the <strong>Data Source</strong> dropdown (e.g. <code>Mara North Conservancy</code>).</p>
-    <p>Once all sections are filled, click <strong>Submit</strong>.</p>
-
-    <h2 id="run">3. Run the Workflow</h2>
-    <p>Once submitted, the runner will:</p>
-    <ol>
-      <li>Fetch all observations from the subject group <strong>ER2ER - From GMMF</strong> for the analysis period.</li>
-      <li>Extract seven meteorological variables from each observation's JSON detail field: precipitation, surface air temperature, wind speed, wind gusts, soil temperature, relative humidity, and atmospheric pressure.</li>
-      <li>Compute daily aggregates per weather station &mdash; summing precipitation and averaging each remaining variable, except wind gusts which takes the daily maximum.</li>
-      <li>Persist the daily summary as <code>weather_summary_table.csv</code>.</li>
-      <li>Draw seven interactive line charts (one per variable), coloured by weather station.</li>
-      <li>Convert all seven charts to PNG at 1 280 &times; 720 px (2&times; scale).</li>
-      <li>Assemble the dashboard with one plot widget per chart.</li>
-      <li>Save all outputs to the directory specified by <code>ECOSCOPE_WORKFLOWS_RESULTS</code>.</li>
-    </ol>
-
-    <h3 id="output-files">Output Files</h3>
-    <p>All outputs are written to <code>$ECOSCOPE_WORKFLOWS_RESULTS/</code>.</p>
+    <h3 id="connect-er">Connect to EarthRanger</h3>
     <table>
-      <thead><tr><th>File</th><th>Description</th></tr></thead>
+      <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
       <tbody>
-        <tr><td><code>weather_summary_table.csv</code></td><td>Daily per-station summary: sum precipitation, mean temperature / wind / humidity / pressure, max gusts</td></tr>
-        <tr><td><code>precipitation_readings_over_time.html</code> / <code>.png</code></td><td>Daily total precipitation (mm) per weather station</td></tr>
-        <tr><td><code>temperature_readings_over_time.html</code> / <code>.png</code></td><td>Daily mean surface air temperature (&deg;C) per weather station</td></tr>
-        <tr><td><code>wind_speed_readings_over_time.html</code> / <code>.png</code></td><td>Daily mean wind speed per weather station</td></tr>
-        <tr><td><code>wind_gusts_readings_over_time.html</code> / <code>.png</code></td><td>Daily maximum wind gusts per weather station</td></tr>
-        <tr><td><code>soil_temperature_readings_over_time.html</code> / <code>.png</code></td><td>Daily mean soil temperature (&deg;C) per weather station</td></tr>
-        <tr><td><code>relative_humidity_readings_over_time.html</code> / <code>.png</code></td><td>Daily mean relative humidity per weather station</td></tr>
-        <tr><td><code>atmospheric_pressure_readings_over_time.html</code> / <code>.png</code></td><td>Daily mean atmospheric pressure per weather station</td></tr>
+        <tr><td>Data Source <em>(required)</em></td><td>Your Mara North EarthRanger data source, from the list of the data sources you have set up.</td><td>&mdash;</td></tr>
       </tbody>
     </table>
 
-    <p>Something not working as expected? See <a href="troubleshooting.html">Troubleshooting</a>. For a deeper look at the pipeline internals, see the <a href="technical-guide.html">Technical Guide</a>.</p>
+    <h2 id="run">3. Run it</h2>
+    <p>Click <strong>Submit</strong>. The workflow then:</p>
+    <ol>
+      <li>Fetches every observation of the <strong>ER2ER - From GMMF</strong> stations in the time range.</li>
+      <li>Reads seven readings from each observation: precipitation, surface air temperature, wind speed, wind gusts, soil temperature, relative humidity and atmospheric pressure. A reading an observation lacks is left blank.</li>
+      <li>Converts the pressure from kPa to mmHg and the relative humidity from a fraction (0 to 1), as the stations send them, to a percentage. Precipitation (mm), temperatures (&deg;C) and wind (m/s) are used as sent.</li>
+      <li>Converts each reading's time to the time zone chosen on the form and takes its calendar day.</li>
+      <li>Works out one value per station per day: precipitation is <strong>added up</strong>, wind gusts take the day's <strong>strongest</strong> gust, and the other five are <strong>averaged</strong>.</li>
+      <li>Saves the daily values as <code>weather_summary_table.csv</code>, sums up each station over the whole period, draws the seven charts, saves each as HTML and PNG, and builds the dashboard.</li>
+    </ol>
+    <p>A two-month report takes a few minutes. Most of the time goes to fetching the observations and turning the charts into PNGs; a longer time range takes longer.</p>
+
+    <h2 id="results">4. Read the results</h2>
+    <p>The dashboard opens with the <strong>Station Summary</strong> table, then seven charts, one under the other.</p>
+
+    <h3 id="summary">Station Summary</h3>
+    <p>One row per weather station for the whole time range:</p>
+    <figure>
+      <img src="assets/station-summary.png" alt="Station Summary table with one row per station: total rain, rain days, mean air temperature, strongest gust and mean relative humidity" />
+      <figcaption>The Station Summary, from the workflow's test data: three made-up stations, March to May 2026.</figcaption>
+    </figure>
+    <table>
+      <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Total Rain (mm)</td><td>All the rain the station recorded in the period</td></tr>
+        <tr><td>Rain Days</td><td>Days with at least 1 mm of rain. Lighter drizzle and dew do not count</td></tr>
+        <tr><td>Mean Air Temperature (&deg;C)</td><td>The average of the daily mean temperatures</td></tr>
+        <tr><td>Strongest Gust (m/s)</td><td>The strongest gust of the period</td></tr>
+        <tr><td>Mean Humidity (%)</td><td>The average of the daily mean relative humidity</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="charts">Charts</h3>
+    <p>Each chart's title says which daily value it shows, for example <em>Air Temperature, daily mean</em>, and its left axis gives the unit. The date runs along the bottom, one value per day, with a coloured line per weather station; the legend on the right says which colour is which station. Hover over a day to see every station's value for it, and click a station in the legend to hide or show its line.</p>
+
+    <figure>
+      <img src="assets/dashboard-overview.png" alt="Precipitation, temperature, wind gusts and relative humidity charts, each with a line per weather station" />
+      <figcaption>Four of the charts, from the workflow's test data: three made-up stations, March to May 2026.</figcaption>
+    </figure>
+
+    <table>
+      <thead><tr><th>Chart</th><th>Each point is</th><th>Unit</th><th>What to look for</th></tr></thead>
+      <tbody>
+        <tr><td>Precipitation</td><td>the day's total rain</td><td>mm</td><td>Rain days stand out as spikes; a run of zeros is a dry spell. A station far wetter or drier than its neighbours over weeks may need its gauge checked.</td></tr>
+        <tr><td>Temperature</td><td>the day's mean air temperature</td><td>&deg;C</td><td>Cool spells during rains, warm spells in dry weather. Stations at different heights sit at different levels.</td></tr>
+        <tr><td>Wind Speed</td><td>the day's mean wind speed</td><td>m/s</td><td>Windier days and calm spells. The Mara is often calm: a daily mean of 1 to 2 m/s is usual.</td></tr>
+        <tr><td>Wind Gusts</td><td>the day's strongest gust</td><td>m/s</td><td>Storm days. Gusts are always above the wind speed; above 15 m/s (54 km/h) is a strong storm.</td></tr>
+        <tr><td>Soil Temperature</td><td>the day's mean soil temperature</td><td>&deg;C</td><td>A smoother line than air temperature, since the soil warms and cools more slowly.</td></tr>
+        <tr><td>Relative Humidity</td><td>the day's mean relative humidity</td><td>%</td><td>Rises on rainy and cool days, falls in dry spells. Saturated air can read slightly over 100 % for a while; that is the sensor, not an error in the workflow.</td></tr>
+        <tr><td>Atmospheric Pressure</td><td>the day's mean air pressure</td><td>mmHg</td><td>Changes slowly over days. At the Mara's altitude it is about 610&ndash;640 mmHg, well below the 760 mmHg of sea level; that is normal. Stations at different heights sit at different levels, by roughly 10 mmHg per 120 m.</td></tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img src="assets/pressure-chart.png" alt="Daily mean atmospheric pressure in mmHg for three stations, each holding a steady level between about 620 and 630" />
+      <figcaption>Atmospheric pressure, from the test data. Each station holds its own level, set by its altitude, and the three move up and down together with the weather.</figcaption>
+    </figure>
+
+    <h3 id="output-files">Files</h3>
+    <p>The seven chart images and the CSV are attached to the dashboard: download them from the run's results. All files, the interactive HTML charts included, are also in the run's results folder.</p>
+    <table>
+      <thead><tr><th>File</th><th>Contents</th></tr></thead>
+      <tbody>
+        <tr><td><code>weather_summary_table.csv</code></td><td>One row per station and day: <code>weather_station</code>, <code>date</code>, <code>precipitation</code>, <code>temperature</code>, <code>wind_speed</code>, <code>wind_gusts</code>, <code>soil_temperature</code>, <code>relative_humidity</code>, <code>atmospheric_pressure</code>. The first column is a row number.</td></tr>
+        <tr><td><code>precipitation_readings_over_time.html</code> / <code>.png</code></td><td>Precipitation chart</td></tr>
+        <tr><td><code>temperature_readings_over_time.html</code> / <code>.png</code></td><td>Temperature chart</td></tr>
+        <tr><td><code>wind_speed_readings_over_time.html</code> / <code>.png</code></td><td>Wind speed chart</td></tr>
+        <tr><td><code>wind_gusts_readings_over_time.html</code> / <code>.png</code></td><td>Wind gusts chart</td></tr>
+        <tr><td><code>soil_temperature_readings_over_time.html</code> / <code>.png</code></td><td>Soil temperature chart</td></tr>
+        <tr><td><code>relative_humidity_readings_over_time.html</code> / <code>.png</code></td><td>Relative humidity chart</td></tr>
+        <tr><td><code>atmospheric_pressure_readings_over_time.html</code> / <code>.png</code></td><td>Atmospheric pressure chart</td></tr>
+      </tbody>
+    </table>
+    <p>The HTML files are the interactive charts and open in any browser. The PNGs are 2560 &times; 1440 images for reports and slides.</p>
+
+    <h2 id="problems">5. If something goes wrong</h2>
+    <p>See <a href="troubleshooting.html">Troubleshooting</a> for empty dashboards, missing days, values that look wrong and failed runs.</p>
   </main>
 
   <footer class="site-footer">

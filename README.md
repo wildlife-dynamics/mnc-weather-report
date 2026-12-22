@@ -1,113 +1,137 @@
 # MNC Weather Report
 
-Retrieves weather station observations from EarthRanger and produces daily summary tables and interactive time-series charts for seven meteorological variables.
+![Daily temperature at three weather stations (made-up test data)](resources/thumbnail.png)
+
+*Daily mean air temperature at three made-up weather stations, March to May 2026: the workflow's
+mock test case. Every image in this repository is made from that synthetic data, not from Mara
+North Conservancy's stations.*
+
+Daily weather for Mara North Conservancy from its TAHMO weather stations in EarthRanger. For each
+station and each day it works out the rainfall, temperatures, wind, humidity and air pressure,
+draws one chart per variable with a line per station, and saves the daily figures as a CSV.
+
+Documentation: **[wildlife-dynamics.github.io/mnc-weather-report](https://wildlife-dynamics.github.io/mnc-weather-report/)**
+(User Guide and Troubleshooting).
 
 ## What it produces
 
-- **1 daily weather summary CSV** &mdash; precipitation, temperature, wind speed, wind gusts, soil temperature, relative humidity, and atmospheric pressure aggregated per weather station and date
-- **7 line charts (HTML + PNG)** &mdash; one per meteorological variable, coloured by weather station, covering the full analysis time range
-- **An interactive dashboard** &mdash; one plot widget per chart (7 total)
+**A station summary table** at the top of the dashboard, one row per station for the whole period:
+total rain (mm), rain days (days with at least 1 mm), mean air temperature (°C), strongest gust
+(m/s) and mean relative humidity (%).
+
+**Seven charts** below it, one line per weather station, one value per day. Each chart's title says
+which daily value it shows, e.g. *Air Temperature, daily mean*:
+
+| Chart | Daily value | Unit |
+|---|---|---|
+| Precipitation | total rain for the day | mm |
+| Temperature | mean surface air temperature | °C |
+| Wind Speed | mean wind speed | m/s |
+| Wind Gusts | strongest gust of the day | m/s |
+| Soil Temperature | mean soil temperature | °C |
+| Relative Humidity | mean relative humidity | % (the stations report a fraction, 0 to 1; the workflow converts) |
+| Atmospheric Pressure | mean air pressure | mmHg (the stations report kPa; the workflow converts) |
+
+A day is a calendar day in the time zone chosen on the form (Africa/Nairobi for Mara North), so an
+evening storm counts on the day it fell. Each chart is also saved as an interactive HTML file and a
+PNG image (2560 × 1440).
+
+**A daily summary CSV**, `weather_summary_table.csv`: one row per station and day, with the seven
+values above.
+
+The seven chart images and the CSV are attached to the dashboard, so they can be downloaded from
+the run's results.
+
+![The dashboard's charts (made-up test data)](resources/preview-overview.png)
 
 ## Requirements
 
-- Access to an **EarthRanger** instance with weather station observations recorded under the subject group **ER2ER - From GMMF** for the analysis period (this subject group name is fixed and not user-configurable)
+- An EarthRanger data source for Mara North Conservancy, with read access to observations.
+- The weather stations in the subject group **ER2ER - From GMMF**. The group is fixed in the
+  workflow; it is not on the form.
 
----
+## Quick start
 
-## 1. Load the Workflow
+1. In Ecoscope, add this repository as a workflow template:
+   `https://github.com/wildlife-dynamics/mnc-weather-report.git`
+2. Open **MNC Weather Report** and fill in the form:
 
-In the workflow runner, go to **Workflow Templates** and click **Add Workflow Template**. Paste this repository's URL into the **Github Link** field, then click **Add Template**:
+   | Card | Field | What to enter |
+   |---|---|---|
+   | Workflow Details | Workflow Name *(required)* | A name for this run, e.g. `Weather, November 2025` |
+   | | Workflow Description | Optional notes |
+   | Time Range | Since, Until *(required)* | The first and last day to report on |
+   | | Timezone | Africa/Nairobi. Days are counted in this time zone; left empty, in UTC |
+   | | Time Format *(advanced)* | How dates are written in the dashboard header. Leave the default |
+   | Connect to EarthRanger | Data Source *(required)* | Your Mara North EarthRanger data source |
 
-```
-https://github.com/wildlife-dynamics/mnc-weather-report.git
-```
+3. Click **Submit**. A two-month report takes a few minutes; most of it is fetching the
+   observations and turning the charts into PNGs.
 
-Once added, it appears in the **Workflow Templates** list as **mnc_weather_report**. Click the card to open the workflow configuration form.
+The [User Guide](https://wildlife-dynamics.github.io/mnc-weather-report/user-guide.html) has each
+step in detail and explains how to read every chart.
 
----
+## How the daily values are worked out
 
-## 2. Configure the Workflow
+1. Fetch every observation of the **ER2ER - From GMMF** subject group in the time range.
+2. Read the seven readings from each observation's details: `precipitation`,
+   `surface_air_temperature`, `wind_speed`, `wind_gusts`, `soil_temperature`,
+   `relative_humidity` and `atmospheric_pressure`. A reading the observation lacks is left blank.
+3. Convert pressure from kPa to mmHg (× 7.50062) and relative humidity from a fraction to a
+   percentage (× 100). The other readings are used as the stations send them: precipitation in mm
+   per reading, temperatures in °C, wind in m/s.
+4. Convert each reading's time to the time zone chosen on the form and take its calendar day. With
+   no time zone chosen, days are counted in UTC.
+5. Group by station and day: precipitation is **summed**, wind gusts take the day's **maximum**,
+   every other variable is **averaged**.
 
-### Data Source Connection
+## Output files
 
-Navigate to **Data Sources** and click **Connect**, then select **EarthRanger**. Fill in the connection form:
+All files are written to the results folder (`ECOSCOPE_WORKFLOWS_RESULTS`).
 
-| Field | Description |
-|-------|-------------|
-| Data Source Name | A label to identify this connection (e.g. `Mara North Conservancy`) |
-| EarthRanger URL | Your instance URL (e.g. `your-site.pamdas.org`) |
-| EarthRanger Username | Your EarthRanger username |
-| EarthRanger Password | Your EarthRanger password |
-
-> Credentials are not validated at setup time. Any authentication errors will appear when the workflow runs.
-
-Click **Connect** to save.
-
-### Workflow Details
-
-| Field | Description |
-|-------|-------------|
-| Workflow Name | A short name to identify this run |
-| Workflow Description | Optional notes (e.g. reporting month or site) |
-
-### Time Range
-
-| Field | Description |
-|-------|-------------|
-| Timezone | Select the local timezone (e.g. `Africa/Nairobi UTC+03:00`) |
-| Since | Start date and time &mdash; weather observations from this point are fetched |
-| Until | End date and time of the analysis window |
-
-### Connect to ER
-
-Select the EarthRanger data source configured above from the **Data Source** dropdown (e.g. `Mara North Conservancy`).
-
-Once all sections are filled, click **Submit**.
-
----
-
-## 3. Run the Workflow
-
-Once submitted, the runner will:
-
-1. Fetch all observations from the subject group **ER2ER - From GMMF** for the analysis period.
-2. Extract seven meteorological variables from each observation's JSON detail field: precipitation, surface air temperature, wind speed, wind gusts, soil temperature, relative humidity, and atmospheric pressure.
-3. Compute daily aggregates per weather station &mdash; summing precipitation and averaging each remaining variable, except wind gusts which takes the daily maximum.
-4. Persist the daily summary as `weather_summary_table.csv`.
-5. Draw seven interactive line charts (one per variable), coloured by weather station.
-6. Convert all seven charts to PNG at 1 280 &times; 720 px (2&times; scale).
-7. Assemble the dashboard with one plot widget per chart.
-8. Save all outputs to the directory specified by `ECOSCOPE_WORKFLOWS_RESULTS`.
-
-### Output Files
-
-All outputs are written to `$ECOSCOPE_WORKFLOWS_RESULTS/`.
-
-| File | Description |
-|------|-------------|
-| `weather_summary_table.csv` | Daily per-station summary: sum precipitation, mean temperature / wind / humidity / pressure, max gusts |
-| `precipitation_readings_over_time.html` / `.png` | Daily total precipitation (mm) per weather station |
-| `temperature_readings_over_time.html` / `.png` | Daily mean surface air temperature (&deg;C) per weather station |
-| `wind_speed_readings_over_time.html` / `.png` | Daily mean wind speed per weather station |
-| `wind_gusts_readings_over_time.html` / `.png` | Daily maximum wind gusts per weather station |
-| `soil_temperature_readings_over_time.html` / `.png` | Daily mean soil temperature (&deg;C) per weather station |
-| `relative_humidity_readings_over_time.html` / `.png` | Daily mean relative humidity per weather station |
-| `atmospheric_pressure_readings_over_time.html` / `.png` | Daily mean atmospheric pressure per weather station |
-
----
-
-## More Help
-
-- **Technical Guide:** [technical_guide/mnc_weather_report_technical_guide.pdf](technical_guide/mnc_weather_report_technical_guide.pdf) &mdash; pipeline internals and task-by-task reference
-- **Issues:** [github.com/wildlife-dynamics/mnc-weather-report/issues](https://github.com/wildlife-dynamics/mnc-weather-report/issues)
+| File | Contents |
+|---|---|
+| `weather_summary_table.csv` | The daily values, one row per station and day |
+| `precipitation_readings_over_time.html` / `.png` | Precipitation chart |
+| `temperature_readings_over_time.html` / `.png` | Temperature chart |
+| `wind_speed_readings_over_time.html` / `.png` | Wind speed chart |
+| `wind_gusts_readings_over_time.html` / `.png` | Wind gusts chart |
+| `soil_temperature_readings_over_time.html` / `.png` | Soil temperature chart |
+| `relative_humidity_readings_over_time.html` / `.png` | Relative humidity chart |
+| `atmospheric_pressure_readings_over_time.html` / `.png` | Atmospheric pressure chart |
 
 ## Development
 
-This workflow's code (`ecoscope-workflows-mnc-weather-report-workflow/`) is generated from [`spec.yaml`](spec.yaml) and [`test-cases.yaml`](test-cases.yaml). After editing either file, recompile and commit the generated changes:
+The workflow package (`ecoscope-workflows-mnc-weather-report-workflow/`) is generated from
+[`spec.yaml`](spec.yaml). After editing the spec, recompile and commit the result:
 
-```
+```bash
 pixi run --manifest-path pixi.toml --locked bash -c "./dev/recompile.sh --update"
 ```
+
+It runs on `ecoscope-platform` 2.52.0 and `ecoscope-workflows-ext-custom` 0.4.0 (for the PNG
+export). `pydeck` is listed in the spec only so that ext-custom's copy comes from conda-forge.
+
+### Test cases
+
+[`test-cases.yaml`](test-cases.yaml) has two:
+
+- **`mock`**: offline, no EarthRanger. It replays three made-up stations from `dev/mock-io/`,
+  written by [`dev/fixtures/build_mock_fixtures.py`](dev/fixtures/build_mock_fixtures.py) (seeded,
+  hourly readings, March to May 2026). CI runs only this case.
+- **`mnc-live`**: the real stations, through a data source named `mnc`. For checks on your own
+  machine only.
+
+```bash
+./dev/pytest-cli.sh mnc_weather_report --case mock
+# rebuild the made-up stations
+pixi run --manifest-path ecoscope-workflows-mnc-weather-report-workflow/pixi.toml \
+    python dev/fixtures/build_mock_fixtures.py
+```
+
+The thumbnail (`resources/thumbnail.png`) and the catalog preview images
+(`resources/preview-*.png`, listed under `metadata.preview_images` in the spec) are outputs of the
+`mock` case.
 
 ## License
 

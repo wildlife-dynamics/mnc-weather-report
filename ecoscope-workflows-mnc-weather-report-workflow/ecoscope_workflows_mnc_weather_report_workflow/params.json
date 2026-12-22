@@ -24,32 +24,21 @@
       "additionalProperties": false,
       "properties": {
         "since": {
+          "description": "The start time",
           "format": "date-time",
           "title": "Since",
-          "type": "string",
-          "description": "The start time"
+          "type": "string"
         },
         "until": {
+          "description": "The end time",
           "format": "date-time",
           "title": "Until",
-          "type": "string",
-          "description": "The end time"
+          "type": "string"
         },
         "timezone": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/TimezoneInfo"
-            }
-          ],
+          "$ref": "#/$defs/TimezoneInfo",
           "default": null,
           "title": "Timezone"
-        },
-        "time_format": {
-          "default": "%d %b %Y %H:%M:%S",
-          "title": "Time Format",
-          "type": "string",
-          "description": "The time format",
-          "ecoscope:advanced": true
         }
       },
       "required": [
@@ -65,8 +54,8 @@
       "properties": {
         "data_source": {
           "$ref": "#/$defs/EarthRangerConnection",
-          "title": "",
-          "description": "Select one of your configured data sources."
+          "description": "Select one of your configured data sources.",
+          "title": ""
         }
       },
       "required": [
@@ -74,20 +63,6 @@
       ],
       "type": "object",
       "title": "Connect to EarthRanger"
-    },
-    "add_pressure_factor": {
-      "additionalProperties": false,
-      "properties": {
-        "noop_if_column_exists": {
-          "default": false,
-          "title": "Noop If Column Exists",
-          "type": "boolean",
-          "description": "If set to true and column_name exists on df, do nothing"
-        }
-      },
-      "required": [],
-      "type": "object",
-      "title": "Add kPa to mmHg conversion factor"
     }
   },
   "$defs": {
@@ -144,15 +119,13 @@
       "ui:order": [
         "since",
         "until",
-        "timezone",
-        "time_format"
+        "timezone"
       ]
     },
     "ui:order": [
       "workflow_details",
       "time_range",
-      "er_client_name",
-      "add_pressure_factor"
+      "er_client_name"
     ]
   },
   "additionalProperties": false

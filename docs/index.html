@@ -13,7 +13,6 @@
       <nav>
         <a href="index.html" class="active">Overview</a>
         <a href="user-guide.html">User Guide</a>
-        <a href="technical-guide.html">Technical Guide</a>
         <a href="troubleshooting.html">Troubleshooting</a>
         <a href="https://github.com/wildlife-dynamics/mnc-weather-report">GitHub</a>
       </nav>
@@ -22,37 +21,40 @@
 
   <main>
     <h1>MNC Weather Report</h1>
-    <p class="lede">Retrieves weather station observations from EarthRanger and produces daily summary tables and interactive time-series charts for seven meteorological variables.</p>
+    <p class="lede">Daily weather for Mara North Conservancy from its TAHMO weather stations in EarthRanger: rainfall, temperatures, wind, humidity and air pressure, one chart per variable with a line per station, and the daily figures as a CSV.</p>
+
+    <figure>
+      <img src="assets/dashboard-overview.png" alt="Four of the dashboard's charts: precipitation, temperature, wind gusts and relative humidity, each with a line per weather station" />
+      <figcaption>Four of the seven charts, from the workflow's test data: three made-up weather stations, March to May 2026.</figcaption>
+    </figure>
 
     <div class="card-grid">
       <a class="card" href="user-guide.html">
-        <h3>User Guide</h3>
-        <p>Step-by-step instructions for loading, configuring, and running the workflow.</p>
-      </a>
-      <a class="card" href="technical-guide.html">
-        <h3>Technical Guide</h3>
-        <p>Deeper look at the workflow's internals — extraction chain, aggregation rules, and chart configuration.</p>
+        <h2>User Guide</h2>
+        <p>Add the workflow, fill in the form, run it, and read each chart and the CSV.</p>
       </a>
       <a class="card" href="troubleshooting.html">
-        <h3>Troubleshooting</h3>
-        <p>Common errors you may hit while configuring or running the workflow, and how to resolve them.</p>
+        <h2>Troubleshooting</h2>
+        <p>Empty charts, missing days, odd values, and the checks a pull request has to pass.</p>
       </a>
     </div>
 
     <h2>What it produces</h2>
     <ul>
-      <li><strong>1 daily weather summary CSV</strong> &mdash; precipitation, temperature, wind speed, wind gusts, soil temperature, relative humidity, and atmospheric pressure aggregated per weather station and date</li>
-      <li><strong>7 line charts (HTML + PNG)</strong> &mdash; one per meteorological variable, coloured by weather station, covering the full analysis time range</li>
-      <li><strong>An interactive dashboard</strong> &mdash; one plot widget per chart (7 total)</li>
+      <li><strong>A station summary table</strong>: for each station over the whole period, total rain, rain days (at least 1 mm), mean air temperature, strongest gust and mean relative humidity.</li>
+      <li><strong>Seven charts</strong>, one per variable, with a line per weather station and a point per day: precipitation (daily total, mm), air temperature (daily mean, &deg;C), wind speed (daily mean, m/s), wind gusts (strongest of the day, m/s), soil temperature (daily mean, &deg;C), relative humidity (daily mean, %) and atmospheric pressure (daily mean, mmHg). Days are counted in the time zone you choose. Each chart is also saved as an HTML file and a PNG.</li>
+      <li><strong>A daily summary CSV</strong>, <code>weather_summary_table.csv</code>: one row per station and day with the seven values.</li>
+      <li>The chart images and the CSV are attached to the dashboard for download.</li>
     </ul>
 
-    <h2>Requirements</h2>
+    <h2>What you need</h2>
     <ul>
-      <li>Access to an <strong>EarthRanger</strong> instance with weather station observations recorded under the subject group <strong>ER2ER - From GMMF</strong> for the analysis period (this subject group name is fixed and not user-configurable)</li>
+      <li>An EarthRanger data source for Mara North Conservancy, with read access to observations.</li>
+      <li>The weather stations in the subject group <strong>ER2ER - From GMMF</strong>. The group is fixed in the workflow; it is not on the form.</li>
     </ul>
 
     <h2>Get started</h2>
-    <p>New to the workflow? Start with the <a href="user-guide.html">User Guide</a> for a walkthrough of loading the template, connecting EarthRanger, and running it. Running into an error? Check <a href="troubleshooting.html">Troubleshooting</a> first.</p>
+    <p>Start with the <a href="user-guide.html">User Guide</a>. If a run fails or a chart looks wrong, see <a href="troubleshooting.html">Troubleshooting</a>.</p>
   </main>
 
   <footer class="site-footer">
