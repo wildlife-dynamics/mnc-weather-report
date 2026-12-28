@@ -62,7 +62,6 @@ the run's results.
    | | Workflow Description | Optional notes |
    | Time Range | Since, Until *(required)* | The first and last day to report on |
    | | Timezone | Africa/Nairobi. Days are counted in this time zone; left empty, in UTC |
-   | | Time Format *(advanced)* | How dates are written in the dashboard header. Leave the default |
    | Connect to EarthRanger | Data Source *(required)* | Your Mara North EarthRanger data source |
 
 3. Click **Submit**. A two-month report takes a few minutes; most of it is fetching the
