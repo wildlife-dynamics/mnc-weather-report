@@ -6,7 +6,7 @@
 ```yaml
 # fingerprint:
 artifacts_sha256_basic: 46df8cff37780a8d9bf967c00f241794a79015367fda7c514e4a17fb2028f658
-artifacts_sha256_strict: 2c8925941b12fd1ecf56bea916596c24477a2f87bd82addb35cb739b6536b98e
+artifacts_sha256_strict: a7c264aa363d95ce19ec9cc8a25bb03c9617cb3be64a7dc2590df80987ee89f8
 installed_requirements:
 - channel: https://repo.prefix.dev/ecoscope-workflows/
   name: ecoscope-platform
@@ -25,4 +25,3 @@ spec_sha256: 2e9b861ce2ae4d7b57884b27699f92f6bd910988148dfcc17eaa9b4ccbcfddfa
 # ecoscope-workflows-mnc-weather-report-workflow
 
 ![](graph.png)
-
